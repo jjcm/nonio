@@ -12,6 +12,7 @@ import (
 func setupRoutes(settings *config.Config) {
 	http.HandleFunc("/upload", route.UploadFile)
 	http.HandleFunc("/move", route.MoveFile)
+	http.HandleFunc("/delete", route.DeleteFile)
 	// gzip: this CDN serves HTML/CSS/JS, the most compressible payloads in
 	// the system, and previously shipped them uncompressed
 	http.Handle("/temp/", http.StripPrefix("/temp/", cacheControl("no-store", util.Gzip(http.FileServer(http.Dir("./files/temp")).ServeHTTP))))
