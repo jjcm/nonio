@@ -1,3 +1,52 @@
+## 2026-12-04 — Agents can publish to html.non.io (branch `cursor/html-cdn-agent-publish-api-mcp-9e80`)
+
+`soci-html-cdn` grows a second way in: an API-key authenticated REST API and
+an MCP server, alongside the existing Nonio-JWT `/upload` + `/move` flow,
+which is untouched. Everything in `soci-html-cdn/README.md`.
+
+- **Production drift committed first.** The tree running on html.non.io had
+  never been committed. One commit replays it verbatim: `route/delete.go` and
+  `POST /delete`, `/move` writing to `files/html/<slug>` and clearing an
+  orphan left by an earlier delete, `sanitizeURLSlug` on both, and the zip
+  extension allowlist replaced by an `.exe` denylist with the entry cap raised
+  from 500 to 10,000. Everything after that builds on the real baseline.
+- **Service API keys.** `HTML_CDN_API_KEYS`, comma separated, loaded from a
+  systemd `EnvironmentFile` at `/etc/nonio/html-cdn.env`. Constant-time
+  compare against SHA-256 digests, never logged. **With no keys configured
+  neither new endpoint is registered at all**, so an un-updated host behaves
+  exactly as before.
+- **REST.** `GET /api/sites`, `GET|PUT|POST|DELETE /api/sites/<slug>`. Body is
+  a zip, tar or tar.gz sniffed from its leading bytes, or `multipart/form-data`
+  (loose parts land flat — `mime/multipart` strips directories from filenames).
+  `index.html` at the root is required.
+- **MCP** at `/mcp`, streamable HTTP, same bearer key, stateless with JSON
+  responses so Cloudflare buffering and systemd restarts do not break it.
+  Tools: `publish_site`, `list_sites`, `get_site`, `delete_site`. Archives
+  arrive base64 inline (8 MB decoded cap, since they ride inside one JSON-RPC
+  message) or by url (50 MB, streamed, with the dialer refusing every
+  non-public address so it cannot become an SSRF proxy).
+- **Atomic replace.** Extraction happens in a staging directory under
+  `files/temp`, then two renames swap it in, rolling back if the second fails.
+  A visitor sees the whole old site or the whole new one; a failed publish
+  never touches what is live. Stale staging directories are swept at startup.
+- **Slugs a live post owns are refused** with `409` unless `?force=true` /
+  `force: true`, and an unreachable Nonio API fails closed with `502` rather
+  than guessing. Slugs are lowercase alphanumerics separated by single
+  hyphens or underscores, max 64, with the CDN's own route names reserved.
+- **Dependencies vendored.** `github.com/modelcontextprotocol/go-sdk v1.3.1`
+  (1.7 MB in `vendor/`) so the production deploy stays `go build -o html-cdn`
+  with no network. This raises the module's Go floor from 1.14 to **1.23**,
+  the lowest any maintained Go MCP SDK accepts.
+- **Caddy ordering matters:** `handle /api*` and `handle /mcp*` must come
+  before the catch-all that rewrites `/{slug}` to `/html/{slug}`. Snippet in
+  `soci-html-cdn/deploy/Caddyfile.snippet`.
+- **Tests:** 60-odd cases across `apikey`, `sites`, `publish`, `route` and
+  `mcpserver` covering auth and near-miss keys, slug validation and traversal,
+  the atomic replace under a concurrent reader, rollback, zip/tar limits and
+  bombs, the ownership and force policy, SSRF refusals, and the MCP tools
+  driven through a real client over HTTP. `go test ./...` and `go vet ./...`
+  green, also under `-race`.
+
 ## 2026-08-25 — Lazy per-route component graph, split out for review (branch `cursor/lazy-per-route-component-graph-5cc4`)
 
 The loader half of `cursor/lazy-graph-ws-notifications-663d` (PR #172), rebased
