@@ -129,7 +129,11 @@ func MoveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	url := r.FormValue("url")
+	url, err := sanitizeURLSlug(r.FormValue("url"))
+	if err != nil {
+		util.SendError(w, r, "Invalid url.", http.StatusBadRequest)
+		return
+	}
 	urlIsAvailable, err := util.CheckIfURLIsAvailable(url)
 	if err != nil {
 		util.SendError(w, r, fmt.Sprintf("Error checking requested url: %v", url), http.StatusInternalServerError)
@@ -142,15 +146,19 @@ func MoveFile(w http.ResponseWriter, r *http.Request) {
 
 	tempID := r.FormValue("oldUrl")
 	tempDir := filepath.Join("files", "temp", tempID)
-	finalDir := filepath.Join("files", url)
+	finalDir := filepath.Join("files", "html", url)
 
 	if _, err := os.Stat(tempDir); os.IsNotExist(err) {
 		util.SendError(w, r, "No temp html upload exists with that name.", http.StatusBadRequest)
 		return
 	}
+	// Post row is gone but files may remain from a prior delete — clear the orphan.
 	if _, err := os.Stat(finalDir); err == nil {
-		util.SendError(w, r, fmt.Sprintf("Url \"%v\" is taken.", url), http.StatusBadRequest)
-		return
+		if err := os.RemoveAll(finalDir); err != nil {
+			util.SendError(w, r, "Error clearing previous html upload.", http.StatusInternalServerError)
+			return
+		}
+		fmt.Printf("%v cleared orphaned html/%v before move\n", user, url)
 	}
 
 	if err := os.Rename(tempDir, finalDir); err != nil {

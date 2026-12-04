@@ -5,3 +5,7 @@ files/*
 !files/temp/
 files/temp/*
 !files/temp/.gitkeep
+
+# API keys live in a systemd EnvironmentFile outside the repo; this is a net
+# in case one is ever written here by mistake.
+*.env

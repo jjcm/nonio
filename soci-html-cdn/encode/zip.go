@@ -13,7 +13,7 @@ import (
 const (
 	maxZipCompressedBytes   = 50 << 20  // 50MB
 	maxZipUncompressedBytes = 200 << 20 // 200MB
-	maxZipFiles             = 500
+	maxZipFiles             = 10_000
 	maxCompressionRatio     = 100
 	maxPathDepth            = 20
 	maxSingleFileBytes      = 25 << 20 // 25MB per file
@@ -24,13 +24,14 @@ func MaxZipCompressedBytes() int64 {
 	return maxZipCompressedBytes
 }
 
-var allowedExtensions = map[string]bool{
-	".html": true, ".htm": true, ".css": true, ".js": true, ".mjs": true,
-	".json": true, ".map": true, ".txt": true, ".xml": true, ".svg": true,
-	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true,
-	".ico": true, ".woff": true, ".woff2": true, ".ttf": true, ".otf": true,
-	".mp3": true, ".ogg": true, ".wav": true, ".mp4": true, ".webm": true,
-	".wasm": true,
+// blockedExtensions is a denylist. Everything else is allowed, subject to size limits.
+var blockedExtensions = map[string]bool{
+	".exe": true,
+}
+
+func isBlockedExtension(name string) bool {
+	ext := strings.ToLower(path.Ext(name))
+	return blockedExtensions[ext]
 }
 
 // ExtractZip safely extracts a zip archive into destDir.
@@ -110,8 +111,7 @@ func validateZipEntry(file *zip.File, destDir string) error {
 		return nil
 	}
 
-	ext := strings.ToLower(path.Ext(name))
-	if !allowedExtensions[ext] {
+	if isBlockedExtension(name) {
 		return fmt.Errorf("zip entry has a disallowed file type: %s", file.Name)
 	}
 
@@ -177,8 +177,7 @@ func SaveUploadedFile(destDir string, relativePath string, reader io.Reader, siz
 		return fmt.Errorf("uploaded file has an invalid path: %s", relativePath)
 	}
 
-	ext := strings.ToLower(path.Ext(name))
-	if !allowedExtensions[ext] {
+	if isBlockedExtension(name) {
 		return fmt.Errorf("uploaded file has a disallowed file type: %s", relativePath)
 	}
 

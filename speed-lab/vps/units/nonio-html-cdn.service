@@ -6,6 +6,11 @@ After=network.target
 User=fable
 WorkingDirectory=/home/fable/nonio/soci-html-cdn
 ExecStart=/home/fable/nonio/soci-html-cdn/html-cdn
+# Service API keys for the agent publish API and MCP server, comma separated
+# as HTML_CDN_API_KEYS. Secrets stay out of git; the leading - keeps the unit
+# starting when the file is absent, in which case those endpoints are simply
+# not registered. See soci-html-cdn/README.md.
+EnvironmentFile=-/etc/nonio/html-cdn.env
 Restart=always
 RestartSec=2
 LimitNOFILE=65536

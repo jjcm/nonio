@@ -54,6 +54,8 @@ func TestExtractZipAllowsValidArchive(t *testing.T) {
 	archive := buildZip(t, map[string]string{
 		"index.html": "<!DOCTYPE html><html><body>ok</body></html>",
 		"style.css":  "body { color: red; }",
+		"README.md":  "# hello",
+		"data.csv":   "a,b\n1,2\n",
 	})
 	destDir := t.TempDir()
 
@@ -63,6 +65,27 @@ func TestExtractZipAllowsValidArchive(t *testing.T) {
 	}
 	if !HasIndexHTML(destDir) {
 		t.Fatal("expected extracted directory to contain index.html")
+	}
+	for _, name := range []string{"README.md", "data.csv"} {
+		if _, err := os.Stat(filepath.Join(destDir, name)); err != nil {
+			t.Fatalf("expected extracted %s: %v", name, err)
+		}
+	}
+}
+
+func TestExtractZipRejectsExe(t *testing.T) {
+	archive := buildZip(t, map[string]string{
+		"index.html": "<html></html>",
+		"run.exe":    "MZ",
+	})
+	destDir := t.TempDir()
+
+	err := ExtractZip(bytes.NewReader(archive), int64(len(archive)), destDir)
+	if err == nil {
+		t.Fatal("expected zip containing .exe to be rejected")
+	}
+	if !strings.Contains(err.Error(), "disallowed file type") {
+		t.Fatalf("expected disallowed file type error, got: %v", err)
 	}
 }
 
