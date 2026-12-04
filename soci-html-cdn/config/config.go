@@ -11,6 +11,9 @@ import (
 type Config struct {
 	Port    string `json:"port"`
 	APIHost string `json:"api_host"`
+	// PublicBase is the origin this CDN is reachable on, used to build the
+	// urls the publish API reports back to agents.
+	PublicBase string `json:"public_base"`
 }
 
 var Settings Config
@@ -50,6 +53,12 @@ func ParseJSONFile(filename string, c *Config) error {
 func (c *Config) Validate() error {
 	if c.APIHost == "" {
 		c.APIHost = "https://api.non.io"
+	}
+	if base := os.Getenv("HTML_CDN_PUBLIC_BASE"); base != "" {
+		c.PublicBase = base
+	}
+	if c.PublicBase == "" {
+		c.PublicBase = "https://html.non.io"
 	}
 
 	return nil

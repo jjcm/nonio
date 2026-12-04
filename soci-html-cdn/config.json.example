@@ -1,4 +1,5 @@
 {
   "port": "4205",
-  "api_host": "http://localhost:4201"
+  "api_host": "http://localhost:4201",
+  "public_base": "http://localhost:4205"
 }
