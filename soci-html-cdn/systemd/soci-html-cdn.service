@@ -3,6 +3,14 @@ Description=Application soci-html-cdn
 
 [Service]
 Environment=APP_PORT=4205
+# Service API keys for the agent publish API and MCP server, comma separated.
+# Keep them out of the unit file (which is world readable) and out of git:
+#   sudo install -d -m 0750 /etc/nonio
+#   printf 'HTML_CDN_API_KEYS=%s\n' "$(openssl rand -base64 32)" | sudo tee /etc/nonio/html-cdn.env
+#   sudo chmod 0640 /etc/nonio/html-cdn.env && sudo chown root:fable /etc/nonio/html-cdn.env
+# The leading - keeps the service starting when the file is absent; without
+# any keys the publish API and MCP server are simply not registered.
+EnvironmentFile=-/etc/nonio/html-cdn.env
 
 [Install]
 WantedBy=multi-user.target

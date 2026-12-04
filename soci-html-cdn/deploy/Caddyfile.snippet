@@ -1,0 +1,40 @@
+# html.non.io vhost for soci-html-cdn (listening on 127.0.0.1:4205).
+#
+# The ordering matters: /api* and /mcp* have to be handled before the catch-all
+# that rewrites /{slug} to /html/{slug}, or Caddy turns /api/sites/my-demo into
+# /html/api/sites/my-demo and the file server 404s it.
+
+html.non.io {
+	encode zstd gzip
+
+	# Agent publish API and MCP server, authenticated by HTML_CDN_API_KEYS.
+	handle /api* {
+		reverse_proxy 127.0.0.1:4205
+	}
+	handle /mcp* {
+		reverse_proxy 127.0.0.1:4205
+	}
+
+	# The Nonio JWT upload flow and the service's own assets.
+	handle /upload* {
+		reverse_proxy 127.0.0.1:4205
+	}
+	handle /move* {
+		reverse_proxy 127.0.0.1:4205
+	}
+	handle /delete* {
+		reverse_proxy 127.0.0.1:4205
+	}
+	handle /temp* {
+		reverse_proxy 127.0.0.1:4205
+	}
+	handle /nonio-embedded-page.js {
+		reverse_proxy 127.0.0.1:4205
+	}
+
+	# Everything else is a published site: /my-demo -> /html/my-demo
+	handle {
+		rewrite * /html{uri}
+		reverse_proxy 127.0.0.1:4205
+	}
+}
