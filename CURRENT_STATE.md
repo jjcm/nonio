@@ -1,3 +1,12 @@
+## 2026-12-29 — Fix video encoder iPhone `apac` spatial audio failure + silent error swallowing (branch `cursor/fix-video-encode-stream-mapping-ba96`)
+
+Fixed two production bugs in `soci-video-cdn/route/encode.go`:
+
+- **Explicit stream mapping (`-map 0:v:0 -map 0:a:0?`).** Replaced the `github.com/floostack/transcoder/ffmpeg` wrapper in `EncodeToFormat` with direct `exec.Command` invocation of `ffmpeg` using `-map 0:v:0 -map 0:a:0?` while preserving codec (`h264`), bitrate, downscale/rotation resolution, `yuv420p` pixel format, `mp4` output format, and `-progress pipe:1` WebSocket progress broadcasts. Prevents `ffmpeg` from selecting undecodable third audio streams (such as Apple spatial audio `apac` on newer iPhones) while still encoding silent video-only uploads.
+- **Real error detection and no false completion notifications.** `EncodeToFormat` now waits for `ffmpeg`, captures/logs stderr on non-zero exit, verifies the output file exists and is non-empty, removes partial/empty outputs, broadcasts `"Error"` on the session, and aborts the encode. `moveEncodedFiles` now returns an error if zero non-empty files exist, and `Encode` will not call `util.NotifyEncodingComplete` when encoding or moving fails.
+- **Consolidated `v:0` `ffprobe` inspection.** `probeVideo` queries `-select_streams v:0` as JSON for width, height, rotation (`tags.rotate` and `side_data_list[].rotation`), and duration in a single call, avoiding CSV side-data trailing-separator quirks and ignoring extra audio/data streams.
+- **Tests:** Added `soci-video-cdn/route/encode_test.go` covering arg construction, `-progress` parsing, JSON probe parsing, `moveEncodedFiles`, real `ffmpeg`/`ffprobe` encodes of rotated multi-stream `apac` and silent MP4s, and failure handling (verifying `"Error"` broadcast and no backend `/post/encoding-complete` call).
+
 ## 2026-12-04 — Agents can publish to html.non.io (branch `cursor/html-cdn-agent-publish-api-mcp-9e80`)
 
 `soci-html-cdn` grows a second way in: an API-key authenticated REST API and
